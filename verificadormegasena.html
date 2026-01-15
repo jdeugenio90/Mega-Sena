@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verificador Mega-Sena</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 20px auto; padding: 20px; background: #f0f0f0; }
+        h1 { text-align: center; }
+        label { font-weight: bold; }
+        input { width: 60px; text-align: center; font-size: 18px; margin: 5px; padding: 10px; }
+        .numero { display: inline-block; width: 60px; height: 60px; line-height: 60px; text-align: center; background: #fff; border: 2px solid #ccc; border-radius: 10px; font-size: 20px; margin: 5px; }
+        .acerto { background-color: #90ee90 !important; font-weight: bold; }
+        .jogo { margin: 20px 0; padding: 10px; background: #fff; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        button { padding: 10px 20px; font-size: 18px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+
+        @media (max-width: 600px) {
+            input {
+                width: 50px;
+                font-size: 16px;
+                padding: 8px;
+            }
+
+            .jogo {
+                padding: 8px;
+            }
+
+            button {
+                width: 100%;
+                font-size: 20px;
+            }
+
+            body {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Verificador de Apostas - Mega-Sena</h1>
+    
+    <h3>Resultado da Mega-Sena da Virada (Concurso 2955 - 01/01/2026)</h3>
+    <div>
+        <span class="numero">09</span>
+        <span class="numero">13</span>
+        <span class="numero">21</span>
+        <span class="numero">32</span>
+        <span class="numero">33</span>
+        <span class="numero">59</span>
+    </div>
+    
+    <p>Altere os números abaixo se quiser verificar outro concurso:</p>
+    <label>Números sorteados (separados por vírgula):</label><br>
+    <input type="text" id="sorteadosInput" value="09,13,21,32,33,59" style="width: 300px;"><br><br>
+    
+    <label>Quantidade de jogos para verificar:</label>
+    <input 
+    type="number" 
+    id="quantidadeJogos" 
+    min="1" 
+    max="100" 
+    value="5" 
+    oninput="criarCampos()"
+    style="width: 100px;"
+>
+
+<br><br>
+<label>Dezenas por jogo:</label><br>
+<input 
+    type="number" 
+    id="dezenasPorJogo" 
+    min="6" 
+    max="20" 
+    value="6" 
+    oninput="criarCampos()"
+    style="width: 100px;"
+>
+    
+    <div id="jogosContainer"></div>
+    
+    <br>
+    <button onclick="verificar()">Verificar Acertos</button>
+    
+    <script>
+        // Números do último sorteio (pode ser alterado)
+        let numerosSorteados = [9, 13, 21, 32, 33, 59];
+        
+        function criarCampos() {
+            const qtdJogos = parseInt(document.getElementById('quantidadeJogos').value);
+            const dezenas = parseInt(document.getElementById('dezenasPorJogo').value);
+            const container = document.getElementById('jogosContainer');
+            container.innerHTML = '';
+
+            if (
+                isNaN(qtdJogos) || qtdJogos < 1 ||
+                isNaN(dezenas) || dezenas < 6 || dezenas > 15
+            ) return;
+
+            for (let i = 1; i <= qtdJogos; i++) {
+                const divJogo = document.createElement('div');
+                divJogo.className = 'jogo';
+                divJogo.innerHTML = `<strong>Jogo ${i}:</strong><br>`;
+
+                for (let j = 1; j <= dezenas; j++) {
+                    const input = document.createElement('input');
+                    input.min = 1;
+                    input.max = 60;
+                    input.placeholder = '00';
+                    input.id = `jogo${i}_num${j}`;
+                    divJogo.appendChild(input);
+                }
+
+                container.appendChild(divJogo);
+            }
+        }
+        
+        function verificar() {
+            // Atualiza os números sorteados se o usuário alterou
+            function verificar() {
+    const dezenas = parseInt(document.getElementById('dezenasPorJogo').value);
+
+    const inputSorteados = document.getElementById('sorteadosInput').value;
+    numerosSorteados = inputSorteados
+        .split(',')
+        .map(n => parseInt(n.trim()))
+        .sort((a, b) => a - b);
+
+    document.querySelectorAll('.numero-input').forEach(el =>
+        el.classList.remove('acerto')
+    );
+
+    const qtd = parseInt(document.getElementById('quantidadeJogos').value);
+
+    for (let i = 1; i <= qtd; i++) {
+        let numerosJogo = [];
+
+        for (let j = 1; j <= dezenas; j++) {
+            const input = document.getElementById(`jogo${i}_num${j}`);
+            const num = parseInt(input.value);
+
+            if (isNaN(num) || num < 1 || num > 60) {
+                alert(`Preencha corretamente o Jogo ${i}, número ${j}!`);
+                return;
+            }
+
+            numerosJogo.push(num);
+            input.classList.add('numero-input');
+
+            if (numerosSorteados.includes(num)) {
+                input.classList.add('acerto');
+            }
+        }
+
+        const acertos = numerosSorteados.filter(n =>
+            numerosJogo.includes(n)
+        ).length;
+
+        const divJogo = document.querySelectorAll('.jogo')[i - 1];
+        let resultado = `<br><strong>Acertos: ${acertos}</strong>`;
+
+        if (acertos === 4) resultado += " ➜ Quadra!";
+        if (acertos === 5) resultado += " ➜ Quina!";
+        if (acertos === 6) resultado += " ➜ SENA!!! 🎉";
+
+        if (divJogo.querySelector('.resultado')) {
+            divJogo.querySelector('.resultado').innerHTML = resultado;
+        } else {
+            const span = document.createElement('span');
+            span.className = 'resultado';
+            span.innerHTML = resultado;
+            divJogo.appendChild(span);
+        }
+    }
+}
+            
+            // Remove classes de acerto anteriores
+            document.querySelectorAll('.numero-input').forEach(el => el.classList.remove('acerto'));
+            
+            const qtd = parseInt(document.getElementById('quantidadeJogos').value);
+            
+            for (let i = 1; i <= qtd; i++) {
+                let numerosJogo = [];
+                for (let j = 1; j <= 6; j++) {
+                    const input = document.getElementById(`jogo${i}_num${j}`);
+                    const num = parseInt(input.value);
+                    if (isNaN(num) || num < 1 || num > 60) {
+                        alert(`Preencha corretamente o Jogo ${i}, número ${j}!`);
+                        return;
+                    }
+                    numerosJogo.push(num);
+                    
+                    // Adiciona classe temporária para estilizar
+                    input.classList.add('numero-input');
+                    if (numerosSorteados.includes(num)) {
+                        input.classList.add('acerto');
+                    }
+                }
+                
+                numerosJogo.sort((a,b) => a-b);
+                const acertos = numerosSorteados.filter(n => numerosJogo.includes(n)).length;
+                
+                // Adiciona resultado do jogo
+                const divJogo = document.querySelectorAll('.jogo')[i-1];
+                let resultado = `<br><strong>Acertos: ${acertos}</strong> `;
+                if (acertos === 4) resultado += "➜ Quadra!";
+                if (acertos === 5) resultado += "➜ Quina!";
+                if (acertos === 6) resultado += "➜ SENA!!! 🎉";
+                
+                if (divJogo.querySelector('.resultado')) {
+                    divJogo.querySelector('.resultado').innerHTML = resultado;
+                } else {
+                    const span = document.createElement('span');
+                    span.className = 'resultado';
+                    span.innerHTML = resultado;
+                    divJogo.appendChild(span);
+                }
+            }
+        }
+        
+        // Cria campos iniciais
+        criarCampos();
+    </script>
+</body>
+</html>
