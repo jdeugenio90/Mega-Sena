@@ -7,13 +7,34 @@ const PROXIES = [
     (url) => 'https://corsproxy.io/?url=' + encodeURIComponent(url)
 ];
 
+const MIN_DEZENA = 1;
+const MAX_DEZENA = 60;
+
 let numerosSorteados = [];
 let jogosQR = [];
 let leitorQR = null;
 let leitorAtivo = false;
 
+function parseNumeros(texto) {
+    if (typeof texto !== 'string') texto = String(texto || '');
+    const vistos = new Set();
+    const nums = [];
+
+    const matches = texto.match(/\d+/g) || [];
+    for (const m of matches) {
+        const n = parseInt(m, 10);
+        if (n >= MIN_DEZENA && n <= MAX_DEZENA && !vistos.has(n)) {
+            vistos.add(n);
+            nums.push(n);
+        }
+    }
+
+    return nums.sort((a, b) => a - b);
+}
+
 function setStatus(msg, ok) {
     const el = document.getElementById('statusResultado');
+    if (!el) return;
     el.textContent = msg;
     el.classList.toggle('ok', ok === true);
     el.classList.toggle('erro', ok === false);
@@ -21,9 +42,15 @@ function setStatus(msg, ok) {
 
 function setQRStatus(msg, ok) {
     const el = document.getElementById('statusQR');
+    if (!el) return;
     el.textContent = msg;
     el.classList.toggle('ok', ok === true);
     el.classList.toggle('erro', ok === false);
+}
+
+function bolaHTML(num, destaque) {
+    const classes = destaque ? 'bola destaque' : 'bola';
+    return `<span class="${classes}">${String(num).padStart(2, '0')}</span>`;
 }
 
 async function fetchComRetry(url) {
@@ -52,16 +79,25 @@ function aplicarResultado(data) {
         .sort((a, b) => a - b);
 
     document.getElementById('resultadoBox').innerHTML = numerosSorteados
-        .map((n) => `<span class="numero">${String(n).padStart(2, '0')}</span>`)
+        .map((n) => bolaHTML(n, false))
         .join('');
 
     document.getElementById('resultadoTitulo').textContent =
-        `Resultado da Mega-Sena (Concurso ${data.numero} - ${data.dataApuracao})`;
+        `Resultado (Concurso ${data.numero} · ${data.dataApuracao})`;
 
-    document.getElementById('sorteadosInput').value = numerosSorteados.join(',');
+    document.getElementById('sorteadosInput').value = numerosSorteados.join(' ');
+    atualizarPreviewSorteados();
 
     document.querySelectorAll('.acerto').forEach((el) => el.classList.remove('acerto'));
     document.querySelectorAll('.resultado-qr').forEach((el) => (el.innerHTML = ''));
+}
+
+function atualizarPreviewSorteados() {
+    const box = document.getElementById('sorteadosPreview');
+    if (!box) return;
+
+    const nums = parseNumeros(document.getElementById('sorteadosInput').value);
+    box.innerHTML = nums.map((n) => bolaHTML(n, false)).join('');
 }
 
 async function carregarUltimoResultado() {
@@ -78,10 +114,10 @@ async function carregarUltimoResultado() {
             throw new Error('Resposta inválida da API');
         }
         aplicarResultado(data);
-        setStatus(`Resultado atualizado automaticamente (Concurso ${data.numero} - ${data.dataApuracao}).`, true);
+        setStatus(`Atualizado automaticamente (Concurso ${data.numero} · ${data.dataApuracao}).`, true);
     } catch (err) {
         console.error(err);
-        setStatus('Não foi possível atualizar via API. Preencha os números manualmente e clique em "Verificar Acertos".', false);
+        setStatus('Não foi possível atualizar via API. Preencha os números manualmente.', false);
     }
 }
 
@@ -107,20 +143,22 @@ function criarCampos() {
     container.innerHTML = '';
 
     if (
-        isNaN(qtdJogos) || qtdJogos < 1 ||
+        isNaN(qtdJogos) || qtdJogos < 1 || qtdJogos > 100 ||
         isNaN(dezenas) || dezenas < 6 || dezenas > 15
     ) return;
 
     for (let i = 1; i <= qtdJogos; i++) {
         const divJogo = document.createElement('div');
         divJogo.className = 'jogo';
-        divJogo.innerHTML = `<strong>Jogo ${i}:</strong><br>`;
+        divJogo.innerHTML = `<strong>Jogo ${i}</strong>`;
 
         for (let j = 1; j <= dezenas; j++) {
             const input = document.createElement('input');
-            input.min = 1;
-            input.max = 60;
+            input.type = 'number';
+            input.min = MIN_DEZENA;
+            input.max = MAX_DEZENA;
             input.placeholder = '00';
+            input.inputMode = 'numeric';
             input.id = `jogo${i}_num${j}`;
             divJogo.appendChild(input);
         }
@@ -130,20 +168,25 @@ function criarCampos() {
 }
 
 function verificar() {
-    const dezenas = parseInt(document.getElementById('dezenasPorJogo').value, 10);
     const inputSorteados = document.getElementById('sorteadosInput').value;
 
-    numerosSorteados = inputSorteados
-        .split(',')
-        .map((n) => parseInt(n.trim(), 10))
-        .filter((n) => !isNaN(n))
-        .sort((a, b) => a - b);
+    numerosSorteados = parseNumeros(inputSorteados);
+
+    if (numerosSorteados.length < 6) {
+        alert('Informe pelo menos 6 números sorteados (de 1 a 60).');
+        return;
+    }
 
     document.querySelectorAll('.acerto').forEach((el) => el.classList.remove('acerto'));
     document.querySelectorAll('.resultado-qr').forEach((el) => (el.innerHTML = ''));
 
+    document.getElementById('resultadoBox').innerHTML = numerosSorteados
+        .map((n) => bolaHTML(n, false))
+        .join('');
+
     const verificacoes = [];
     const qtd = parseInt(document.getElementById('quantidadeJogos').value, 10);
+    const dezenas = parseInt(document.getElementById('dezenasPorJogo').value, 10);
 
     if (!isNaN(qtd) && qtd >= 1) {
         for (let i = 1; i <= qtd; i++) {
@@ -151,13 +194,14 @@ function verificar() {
 
             for (let j = 1; j <= dezenas; j++) {
                 const input = document.getElementById(`jogo${i}_num${j}`);
-                const num = parseInt(input.value, 10);
+                const valores = parseNumeros(input.value);
 
-                if (isNaN(num) || num < 1 || num > 60) {
-                    alert(`Preencha corretamente o Jogo ${i}, número ${j}!`);
+                if (valores.length !== 1) {
+                    alert(`Preencha o Jogo ${i}, campo ${j}, com um número de ${MIN_DEZENA} a ${MAX_DEZENA}.`);
                     return;
                 }
 
+                const num = valores[0];
                 numerosJogo.push(num);
 
                 if (numerosSorteados.includes(num)) {
@@ -193,10 +237,10 @@ function verificar() {
     for (const item of verificacoes) {
         const acertos = numerosSorteados.filter((n) => item.numeros.includes(n)).length;
 
-        let texto = `<br><strong>Acertos: ${acertos}</strong> `;
-        if (acertos === 4) texto += '<strong>➜ Quadra!</strong>';
-        if (acertos === 5) texto += '<strong>➜ Quina!</strong>';
-        if (acertos === 6) texto += '<strong>➜ SENA!!! 🎉</strong>';
+        let texto = `<strong>Acertos: ${acertos} / ${item.numeros.length}</strong>`;
+        if (acertos === 4) texto += ' <strong class="premio">→ Quadra!</strong>';
+        if (acertos === 5) texto += ' <strong class="premio">→ Quina!</strong>';
+        if (acertos === 6) texto += ' <strong class="premio">→ SENA!</strong>';
 
         const span = item.el.querySelector(item.selResultado);
         if (span) {
@@ -252,10 +296,7 @@ function extrairJogosDoQR(texto) {
     }
 
     if (!dezenasAchadas.length) {
-        const numeros = limpo
-            .match(/\d{1,2}/g)
-            .map((n) => parseInt(n, 10))
-            .filter((n) => n >= 1 && n <= 60);
+        const numeros = parseNumeros(limpo);
 
         if (numeros.length >= 6) {
             for (let i = 0; i + 6 <= numeros.length; i += 6) {
@@ -267,7 +308,7 @@ function extrairJogosDoQR(texto) {
     const vistos = new Set();
     for (const grupo of dezenasAchadas) {
         const dz = [...new Set(grupo)].sort((a, b) => a - b);
-        if (dz.length >= 6 && dz.length <= 20 && dz.every((n) => n >= 1 && n <= 60)) {
+        if (dz.length >= 6 && dz.length <= 20 && dz.every((n) => n >= MIN_DEZENA && n <= MAX_DEZENA)) {
             const chave = dz.join(',');
             if (!vistos.has(chave)) {
                 vistos.add(chave);
@@ -286,7 +327,7 @@ function coletarDezenas(val) {
         const nums = val.map((v) => parseInt(v, 10));
         const soNumeros = nums.every((n) => !isNaN(n));
 
-        if (soNumeros && nums.length >= 6 && nums.every((n) => n >= 1 && n <= 60)) {
+        if (soNumeros && nums.length >= 6 && nums.every((n) => n >= MIN_DEZENA && n <= MAX_DEZENA)) {
             achados.push(nums);
         } else {
             for (const item of val) {
@@ -409,12 +450,7 @@ function adicionarJogosManuais() {
     let adicionados = 0;
 
     for (const linha of linhas) {
-        const numeros = linha
-            .split(/[\s,;]+/)
-            .map((n) => parseInt(n, 10))
-            .filter((n) => !isNaN(n) && n >= 1 && n <= 60);
-
-        const dz = [...new Set(numeros)].sort((a, b) => a - b);
+        const dz = parseNumeros(linha);
 
         if (dz.length >= 6 && dz.length <= 20) {
             jogosQR.push({ dezenas: dz, el: null });
@@ -445,7 +481,7 @@ function enviarConteudoQR() {
 
 function iniciarLeitorQR() {
     if (typeof Html5Qrcode === 'undefined') {
-        setQRStatus('Biblioteca de leitura ainda não carregada (é necessário internet na primeira vez).', false);
+        setQRStatus('Biblioteca de leitura ainda não disponível (é necessário internet na primeira vez).', false);
         return;
     }
 
@@ -468,7 +504,7 @@ function iniciarLeitorQR() {
         setQRStatus('Câmera ativa. Aponte para o QR Code do recibo.', true);
     }).catch((err) => {
         console.error(err);
-        setQRStatus('Erro ao abrir a câmera (verifique a permissão do navegador). ' + err, false);
+        setQRStatus('Erro ao abrir a câmera (verifique a permissão do navegador).', false);
     });
 }
 
@@ -487,9 +523,41 @@ function pararLeitorQR() {
     }
 }
 
+function configurarInstalacao() {
+    const btn = document.getElementById('btnInstalar');
+    if (!btn) return;
+
+    let promptInstalacao = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        promptInstalacao = e;
+        btn.hidden = false;
+
+        btn.addEventListener('click', async () => {
+            if (!promptInstalacao) return;
+            promptInstalacao.prompt();
+            const { outcome } = await promptInstalacao.userChoice;
+            if (outcome === 'accepted') btn.hidden = true;
+            promptInstalacao = null;
+        });
+    });
+
+    window.addEventListener('appinstalled', () => {
+        btn.hidden = true;
+    });
+}
+
 window.addEventListener('DOMContentLoaded', () => {
     criarCampos();
     carregarUltimoResultado();
+
+    const sorteadosInput = document.getElementById('sorteadosInput');
+    if (sorteadosInput) {
+        sorteadosInput.addEventListener('input', atualizarPreviewSorteados);
+    }
+
+    configurarInstalacao();
 });
 
 if ('serviceWorker' in navigator && (window.isSecureContext || ['localhost', '127.0.0.1'].includes(location.hostname))) {

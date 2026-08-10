@@ -2,89 +2,141 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Verificador Mega-Sena</title>
     <meta name="description" content="Confere apostas da Mega-Sena, com resultado automático via API e leitura do QR Code do recibo.">
-    <meta name="theme-color" content="#007bff">
+    <meta name="theme-color" content="#0d1321">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Verif. Mega-Sena">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="icon" type="image/png" href="icons/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
 <body>
-    <h1>Verificador de Apostas - Mega-Sena</h1>
+    <div class="bg-aurora" aria-hidden="true"></div>
 
-    <h3 id="resultadoTitulo">Carregando resultado...</h3>
-    <div id="resultadoBox"></div>
-    <p id="statusResultado" class="status"></p>
+    <header class="topo glass">
+        <div class="logo">
+            <svg class="logo-icone" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="7" cy="9" r="3.2" fill="currentColor"/>
+                <circle cx="15" cy="16" r="3.2" fill="currentColor" opacity=".65"/>
+                <path d="M5 20l12-16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <div class="logo-texto">
+                <h1>Verificador <span>Mega-Sena</span></h1>
+            </div>
+        </div>
+        <button id="btnInstalar" class="btn-instalar" hidden>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 18v2h14v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Instalar
+        </button>
+    </header>
 
-    <p>
-        <label>
-            <input type="checkbox" id="autoAtualizar" checked onclick="carregarUltimoResultado()">
-            Atualizar automaticamente pelo resultado mais recente (API)
-        </label>
-        <button type="button" class="secundario" onclick="carregarUltimoResultado()">Buscar último concurso</button>
-    </p>
+    <main class="container">
 
-    <p>Altere os números abaixo se quiser verificar outro concurso:</p>
-    <label>Números sorteados (separados por vírgula):</label><br>
-    <input type="text" id="sorteadosInput" value="" style="width: 300px;"><br><br>
+        <section class="card glass card-resultado">
+            <div class="card-head">
+                <h2 id="resultadoTitulo">Carregando resultado...</h2>
+                <label class="switch" title="Atualizar automaticamente">
+                    <input type="checkbox" id="autoAtualizar" checked onclick="carregarUltimoResultado()">
+                    <span class="switch-bola" aria-hidden="true"></span>
+                </label>
+            </div>
+            <div id="resultadoBox" class="bolas bolas-grandes"></div>
+            <p id="statusResultado" class="status" role="status"></p>
+            <button type="button" class="btn secundario" onclick="carregarUltimoResultado()">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Buscar último concurso
+            </button>
+        </section>
 
-    <div class="secao-qr">
-        <h3>Ler QR Code do recibo da aposta</h3>
-        <button type="button" class="secundario" onclick="iniciarLeitorQR()">Abrir câmera e ler QR Code</button>
-        <button type="button" class="secundario" onclick="pararLeitorQR()">Fechar câmera</button>
+        <section class="card glass">
+            <div class="card-head">
+                <h2>Números sorteados</h2>
+                <span class="chip">1 a 60</span>
+            </div>
+            <div class="campo-busca">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <input
+                    id="sorteadosInput"
+                    type="text"
+                    placeholder="Cole ou digite: 05 12 23 30 41 55"
+                    inputmode="numeric"
+                    spellcheck="false"
+                    autocomplete="off"
+                >
+            </div>
+            <p class="hint">Sem necessidade de vírgula: espaços, pontos, hífens ou quebras de linha são reconhecidos automaticamente.</p>
+            <div id="sorteadosPreview" class="bolas"></div>
+        </section>
 
-        <div id="qrReader"></div>
+        <section class="card glass">
+            <div class="card-head">
+                <h2>Seus jogos</h2>
+            </div>
+            <div class="config">
+                <div class="campo-config">
+                    <label for="quantidadeJogos">Jogos</label>
+                    <input type="number" id="quantidadeJogos" min="1" max="100" value="5" oninput="criarCampos()">
+                </div>
+                <div class="campo-config">
+                    <label for="dezenasPorJogo">Dezenas por jogo</label>
+                    <input type="number" id="dezenasPorJogo" min="6" max="15" value="6" oninput="criarCampos()">
+                </div>
+            </div>
+            <div id="jogosContainer" class="jogos"></div>
+        </section>
 
-        <p class="hint">Ou cole abaixo o conteúdo do QR Code lido por outro aplicativo:</p>
-        <textarea id="qrInput" rows="3" placeholder="Cole aqui o conteúdo do QR Code..."></textarea><br>
-        <button type="button" class="secundario" onclick="enviarConteudoQR()">Enviar conteúdo</button>
+        <section class="card glass card-qr">
+            <div class="card-head">
+                <h2>Ler QR Code do recibo</h2>
+            </div>
+            <div class="btn-linha">
+                <button type="button" class="btn secundario" onclick="iniciarLeitorQR()">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 11h4v4H7zM13 7h4v4h-4zM13 13h4v4h-4z" stroke="currentColor" stroke-width="2"/></svg>
+                    Abrir câmera
+                </button>
+                <button type="button" class="btn secundario" onclick="pararLeitorQR()">Fechar câmera</button>
+            </div>
+            <div id="qrReader" class="qr-reader"></div>
+            <p class="hint">Ou cole abaixo o conteúdo do QR Code lido por outro aplicativo:</p>
+            <textarea id="qrInput" rows="3" placeholder="Cole aqui o conteúdo do QR Code..." spellcheck="false"></textarea>
+            <button type="button" class="btn secundario" onclick="enviarConteudoQR()">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Enviar conteúdo
+            </button>
+            <p id="statusQR" class="status" role="status"></p>
+            <div id="jogosQRContainer"></div>
+            <button type="button" class="btn-link" onclick="limparJogosQR()">Limpar jogos lidos/digitados</button>
+        </section>
 
-        <p id="statusQR" class="status"></p>
-        <div id="jogosQRContainer"></div>
-        <button type="button" class="secundario" onclick="limparJogosQR()">Limpar jogos lidos/digitados</button>
-    </div>
+        <section class="card glass">
+            <div class="card-head">
+                <h2>Digitar jogos manualmente</h2>
+            </div>
+            <p class="hint">Uma aposta por linha, separados por espaço, vírgula ou ponto (mín. 6 números, de 1 a 60).</p>
+            <textarea id="jogosManuaisInput" rows="4" placeholder="Ex.:&#10;05 12 23 30 41 55&#10;08 09 13 27 35 60" spellcheck="false"></textarea>
+            <button type="button" class="btn secundario" onclick="adicionarJogosManuais()">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                Adicionar jogos
+            </button>
+        </section>
 
-    <div class="secao-qr">
-        <h3>Digitar jogos manualmente (sem recibo)</h3>
-        <p class="hint">Uma aposta por linha, com os números separados por espaço ou vírgula (mínimo 6 números, de 1 a 60).</p>
-        <textarea id="jogosManuaisInput" rows="4" placeholder="Ex.:&#10;05 12 23 30 41 55&#10;08, 09, 13, 27, 35, 60"></textarea><br>
-        <button type="button" class="secundario" onclick="adicionarJogosManuais()">Adicionar jogos digitados</button>
-    </div>
+        <button type="button" id="btnVerificar" class="btn principal" onclick="verificar()">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 12l2 2 4-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="4" width="16" height="16" rx="4" stroke="currentColor" stroke-width="2"/></svg>
+            Verificar acertos
+        </button>
+    </main>
 
-    <label>Quantidade de jogos para verificar:</label>
-    <input
-        type="number"
-        id="quantidadeJogos"
-        min="1"
-        max="100"
-        value="5"
-        oninput="criarCampos()"
-        style="width: 100px;"
-    >
-
-    <br><br>
-    <label>Dezenas por jogo:</label><br>
-    <input
-        type="number"
-        id="dezenasPorJogo"
-        min="6"
-        max="15"
-        value="6"
-        oninput="criarCampos()"
-        style="width: 100px;"
-    >
-
-    <div id="jogosContainer"></div>
-
-    <br>
-    <button onclick="verificar()">Verificar Acertos</button>
+    <footer class="rodape">
+        <p>Números entre 1 e 60 · Mega-Sena</p>
+    </footer>
 
     <script src="script.js"></script>
 </body>
