@@ -1,6 +1,6 @@
-const CACHE = 'megasena-v1';
+const CACHE = 'megasena-v2';
 const SHELL = [
-    'verificadormegasena.html',
+    'index.html',
     'style.css',
     'script.js',
     'manifest.webmanifest',
@@ -31,17 +31,28 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(request.url);
     if (url.origin !== self.location.origin) return;
 
-    event.respondWith(
-        caches.match(request).then((cached) => {
-            const network = fetch(request).then((response) => {
-                if (response && response.ok) {
+    if (request.mode === 'navigate') {
+        event.respondWith(
+            fetch(request)
+                .then((response) => {
                     const copy = response.clone();
                     caches.open(CACHE).then((cache) => cache.put(request, copy));
-                }
-                return response;
-            }).catch(() => cached);
+                    return response;
+                })
+                .catch(() =>
+                    caches.match(request).then((cached) => cached || caches.match('index.html'))
+                )
+        );
+        return;
+    }
 
-            return cached || network;
-        })
+    event.respondWith(
+        caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+            if (response && response.ok) {
+                const copy = response.clone();
+                caches.open(CACHE).then((cache) => cache.put(request, copy));
+            }
+            return response;
+        }))
     );
 });

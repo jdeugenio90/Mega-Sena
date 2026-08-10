@@ -5,7 +5,7 @@
     "description": "Confere apostas da Mega-Sena, com resultado automático via API e leitura do QR Code do recibo.",
     "lang": "pt-BR",
     "dir": "ltr",
-    "start_url": "verificadormegasena.html",
+    "start_url": "./",
     "scope": "./",
     "display": "standalone",
     "orientation": "portrait-primary",
