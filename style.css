@@ -1,0 +1,219 @@
+:root {
+    --primary: #007bff;
+    --primary-hover: #0056b3;
+    --secondary: #6c757d;
+    --secondary-hover: #545b62;
+    --danger: #dc3545;
+    --danger-hover: #bd2130;
+    --bg: #f0f0f0;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+    background: var(--bg);
+}
+
+h1 {
+    text-align: center;
+    font-size: clamp(1.4rem, 4vw, 2rem);
+}
+
+label {
+    font-weight: bold;
+}
+
+input[type="text"],
+input[type="number"],
+textarea {
+    max-width: 100%;
+}
+
+input[type="text"] {
+    width: 100%;
+    max-width: 300px;
+}
+
+input {
+    text-align: center;
+    font-size: 18px;
+    margin: 5px;
+    padding: 10px;
+}
+
+input[type="number"] {
+    width: 100px;
+}
+
+.numero {
+    display: inline-block;
+    width: clamp(44px, 9vw, 60px);
+    height: clamp(44px, 9vw, 60px);
+    line-height: clamp(44px, 9vw, 60px);
+    text-align: center;
+    background: #fff;
+    border: 2px solid #ccc;
+    border-radius: 10px;
+    font-size: clamp(16px, 4vw, 20px);
+    margin: 5px;
+}
+
+.acerto {
+    background-color: #90ee90 !important;
+    font-weight: bold;
+}
+
+.jogo {
+    margin: 20px 0;
+    padding: 10px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+    overflow-x: auto;
+}
+
+button {
+    padding: 10px 20px;
+    font-size: 18px;
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: var(--primary-hover);
+}
+
+button.secundario {
+    background: var(--secondary);
+    font-size: 14px;
+    padding: 6px 12px;
+    margin: 4px 4px 4px 0;
+}
+
+button.secundario:hover {
+    background: var(--secondary-hover);
+}
+
+.secao-qr {
+    margin: 20px 0;
+    padding: 15px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.hint {
+    font-size: 13px;
+    color: #555;
+}
+
+textarea {
+    width: 100%;
+    font-family: monospace;
+    font-size: 14px;
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+#qrReader {
+    margin: 10px 0;
+    max-width: 100%;
+}
+
+#qrReader video {
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+}
+
+.jogo-qr {
+    margin: 10px 0;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background: #fafafa;
+    font-size: 16px;
+}
+
+.jogo-qr .dezenas-qr {
+    display: inline-block;
+    width: clamp(30px, 8vw, 38px);
+    height: clamp(30px, 8vw, 38px);
+    line-height: clamp(30px, 8vw, 38px);
+    text-align: center;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 50%;
+    margin: 3px;
+    font-size: clamp(13px, 3.5vw, 16px);
+}
+
+.jogo-qr .remover-jogo {
+    background: var(--danger);
+    font-size: 13px;
+    padding: 4px 10px;
+    margin: 0 0 6px 0;
+}
+
+.jogo-qr .remover-jogo:hover {
+    background: var(--danger-hover);
+}
+
+.status {
+    font-size: 14px;
+    min-height: 18px;
+}
+
+.status.ok {
+    color: #1e7e34;
+}
+
+.status.erro {
+    color: #c0392b;
+}
+
+@media (max-width: 600px) {
+    body {
+        padding: 10px;
+    }
+
+    input {
+        width: 44px;
+        font-size: 15px;
+        padding: 8px;
+    }
+
+    input[type="number"] {
+        width: 80px;
+    }
+
+    .jogo,
+    .secao-qr {
+        padding: 8px;
+    }
+
+    button {
+        width: 100%;
+        margin: 4px 0;
+    }
+
+    button.secundario {
+        width: 100%;
+        margin: 4px 0;
+    }
+}
