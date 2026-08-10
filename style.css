@@ -52,15 +52,20 @@ body {
     position: sticky;
     top: 0;
     z-index: 20;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    background: rgba(11, 15, 26, 0.72);
+    border-bottom: 1px solid var(--vidro-borda);
+}
+
+.topo-inner {
+    max-width: 640px;
+    margin: 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 14px 20px;
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    background: rgba(11, 15, 26, 0.72);
-    border-bottom: 1px solid var(--vidro-borda);
 }
 
 .logo {
@@ -582,11 +587,17 @@ textarea:focus {
 
 /* ===== Responsivo ===== */
 @media (min-width: 720px) {
+    .topo-inner {
+        max-width: 1100px;
+        padding: 14px 24px;
+    }
+
     .container {
-        max-width: 760px;
+        max-width: 1100px;
         padding: 28px 24px calc(48px + env(safe-area-inset-bottom));
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 18px;
         align-items: start;
     }
 
@@ -594,20 +605,44 @@ textarea:focus {
         padding: 22px;
     }
 
-    .card-resultado,
-    .card-qr,
-    #btnVerificar {
+    .card-resultado {
         grid-column: 1 / -1;
+    }
+
+    .card-numeros {
+        grid-column: span 5;
+    }
+
+    .card-jogos {
+        grid-column: span 7;
+    }
+
+    .card-qr {
+        grid-column: 1 / -1;
+    }
+
+    .card-manual {
+        grid-column: span 7;
     }
 
     #btnVerificar {
         position: static;
-        max-width: 360px;
-        margin: 0 auto;
+        grid-column: span 5;
+        margin: 0;
     }
 
     .config {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (min-width: 1000px) {
+    .card-qr {
+        grid-column: span 6;
+    }
+
+    .card-manual {
+        grid-column: span 6;
     }
 }
 
@@ -616,7 +651,7 @@ textarea:focus {
         grid-template-columns: 1fr;
     }
 
-    .topo {
+    .topo-inner {
         padding: 12px 14px;
     }
 
@@ -635,17 +670,6 @@ textarea:focus {
         height: 46px;
         max-height: 46px;
         font-size: 1.02rem;
-    }
-}
-
-@media (min-width: 1200px) {
-    .container {
-        grid-template-columns: repeat(3, 1fr);
-    }
-
-    .card-resultado,
-    #btnVerificar {
-        grid-column: 1 / -1;
     }
 }
 

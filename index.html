@@ -22,20 +22,22 @@
     <div class="bg-aurora" aria-hidden="true"></div>
 
     <header class="topo glass">
-        <div class="logo">
-            <svg class="logo-icone" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <circle cx="7" cy="9" r="3.2" fill="currentColor"/>
-                <circle cx="15" cy="16" r="3.2" fill="currentColor" opacity=".65"/>
-                <path d="M5 20l12-16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-            <div class="logo-texto">
-                <h1>Verificador <span>Mega-Sena</span></h1>
+        <div class="topo-inner">
+            <div class="logo">
+                <svg class="logo-icone" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="7" cy="9" r="3.2" fill="currentColor"/>
+                    <circle cx="15" cy="16" r="3.2" fill="currentColor" opacity=".65"/>
+                    <path d="M5 20l12-16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <div class="logo-texto">
+                    <h1>Verificador <span>Mega-Sena</span></h1>
+                </div>
             </div>
+            <button id="btnInstalar" class="btn-instalar" hidden>
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 18v2h14v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Instalar
+            </button>
         </div>
-        <button id="btnInstalar" class="btn-instalar" hidden>
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 18v2h14v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Instalar
-        </button>
     </header>
 
     <main class="container">
@@ -56,7 +58,7 @@
             </button>
         </section>
 
-        <section class="card glass">
+        <section class="card glass card-numeros">
             <div class="card-head">
                 <h2>Números sorteados</h2>
                 <span class="chip">1 a 60</span>
@@ -76,7 +78,7 @@
             <div id="sorteadosPreview" class="bolas"></div>
         </section>
 
-        <section class="card glass">
+        <section class="card glass card-jogos">
             <div class="card-head">
                 <h2>Seus jogos</h2>
             </div>
@@ -116,7 +118,7 @@
             <button type="button" class="btn-link" onclick="limparJogosQR()">Limpar jogos lidos/digitados</button>
         </section>
 
-        <section class="card glass">
+        <section class="card glass card-manual">
             <div class="card-head">
                 <h2>Digitar jogos manualmente</h2>
             </div>
