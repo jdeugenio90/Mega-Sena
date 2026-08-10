@@ -9,11 +9,15 @@ const PROXIES = [
 
 const MIN_DEZENA = 1;
 const MAX_DEZENA = 60;
+const MIN_DEZENAS_JOGO = 6;
+const MAX_DEZENAS_JOGO = 20;
+const MINICARDS_INICIAIS = 6;
 
 let numerosSorteados = [];
 let jogosQR = [];
 let leitorQR = null;
 let leitorAtivo = false;
+let contadorMinicards = 0;
 
 function parseNumeros(texto) {
     if (typeof texto !== 'string') texto = String(texto || '');
@@ -42,6 +46,14 @@ function setStatus(msg, ok) {
 
 function setQRStatus(msg, ok) {
     const el = document.getElementById('statusQR');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('ok', ok === true);
+    el.classList.toggle('erro', ok === false);
+}
+
+function setManualStatus(msg, ok) {
+    const el = document.getElementById('statusManual');
     if (!el) return;
     el.textContent = msg;
     el.classList.toggle('ok', ok === true);
@@ -439,34 +451,142 @@ function limparJogosQR() {
     setQRStatus('Jogos removidos.', false);
 }
 
-function adicionarJogosManuais() {
-    const texto = document.getElementById('jogosManuaisInput').value.trim();
-    if (!texto) {
-        setQRStatus('Cole ou digite os jogos no campo acima.', false);
+function criarInputBola() {
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = MIN_DEZENA;
+    input.max = MAX_DEZENA;
+    input.maxLength = 2;
+    input.placeholder = '00';
+    input.inputMode = 'numeric';
+    input.autocomplete = 'off';
+    return input;
+}
+
+function criarMinicard() {
+    contadorMinicards++;
+
+    const card = document.createElement('div');
+    card.className = 'minicard';
+    card.id = `minicard${contadorMinicards}`;
+
+    const head = document.createElement('div');
+    head.className = 'minicard-head';
+
+    const titulo = document.createElement('strong');
+    titulo.textContent = `Jogo ${contadorMinicards}`;
+
+    const controles = document.createElement('div');
+    controles.className = 'minicard-controles';
+
+    const btnBola = document.createElement('button');
+    btnBola.type = 'button';
+    btnBola.className = 'btn-bola-add';
+    btnBola.textContent = '+ número';
+    btnBola.onclick = () => adicionarBolaMinicard(card.id);
+
+    const btnRemover = document.createElement('button');
+    btnRemover.type = 'button';
+    btnRemover.className = 'btn-remover-minicard';
+    btnRemover.textContent = 'Remover';
+    btnRemover.onclick = () => removerMinicard(card.id);
+
+    controles.appendChild(btnBola);
+    controles.appendChild(btnRemover);
+
+    head.appendChild(titulo);
+    head.appendChild(controles);
+
+    const bolas = document.createElement('div');
+    bolas.className = 'minicard-bolas';
+
+    for (let i = 0; i < MIN_DEZENAS_JOGO; i++) {
+        bolas.appendChild(criarInputBola());
+    }
+
+    card.appendChild(head);
+    card.appendChild(bolas);
+
+    document.getElementById('manuaisContainer').appendChild(card);
+    return card;
+}
+
+function adicionarMinicard() {
+    criarMinicard();
+}
+
+function removerMinicard(id) {
+    const card = document.getElementById(id);
+    if (!card) return;
+    card.remove();
+}
+
+function obterInputsDoMinicard(id) {
+    const card = document.getElementById(id);
+    if (!card) return [];
+    return Array.from(card.querySelectorAll('.minicard-bolas input[type="number"]'));
+}
+
+function adicionarBolaMinicard(id) {
+    const inputs = obterInputsDoMinicard(id);
+    if (inputs.length >= MAX_DEZENAS_JOGO) {
+        setManualStatus(`Cada jogo aceita no máximo ${MAX_DEZENAS_JOGO} números (regra da Mega-Sena).`, false);
         return;
     }
 
-    const linhas = texto.split(/\r?\n/);
+    const card = document.getElementById(id);
+    const bolas = card.querySelector('.minicard-bolas');
+    bolas.appendChild(criarInputBola());
+    setManualStatus('');
+}
+
+function adicionarJogosManuais() {
+    const cards = Array.from(document.querySelectorAll('#manuaisContainer .minicard'));
+    if (!cards.length) {
+        setManualStatus('Adicione pelo menos um jogo (botão "Adicionar jogo").', false);
+        return;
+    }
+
     let adicionados = 0;
 
-    for (const linha of linhas) {
-        const dz = parseNumeros(linha);
+    for (const card of cards) {
+        const inputs = Array.from(card.querySelectorAll('.minicard-bolas input[type="number"]'));
+        const numeros = [];
 
-        if (dz.length >= 6 && dz.length <= 20) {
-            jogosQR.push({ dezenas: dz, el: null });
-            adicionados++;
+        for (const input of inputs) {
+            const val = parseInt(input.value, 10);
+            if (isNaN(val) || val < MIN_DEZENA || val > MAX_DEZENA) {
+                setManualStatus(
+                    `Jogo ${card.id.replace('minicard', '')}: preencha todas as bolas com números de ${MIN_DEZENA} a ${MAX_DEZENA}.`,
+                    false
+                );
+                return;
+            }
+            numeros.push(val);
         }
+
+        const dz = [...new Set(numeros)].sort((a, b) => a - b);
+
+        if (dz.length < MIN_DEZENAS_JOGO || dz.length > MAX_DEZENAS_JOGO) {
+            setManualStatus(
+                `Jogo ${card.id.replace('minicard', '')}: use de ${MIN_DEZENAS_JOGO} a ${MAX_DEZENAS_JOGO} números diferentes.`,
+                false
+            );
+            return;
+        }
+
+        jogosQR.push({ dezenas: dz, el: null });
+        adicionados++;
     }
 
     mostrarJogosQR();
+    setManualStatus(`${adicionados} jogo(s) adicionado(s) para verificação.`, true);
 
-    if (adicionados) {
-        setQRStatus(`${adicionados} jogo(s) digitado(s) adicionado(s).`, true);
-    } else {
-        setQRStatus('Nenhum jogo válido encontrado (cada linha deve ter 6+ números de 1 a 60).', false);
+    document.getElementById('manuaisContainer').innerHTML = '';
+    contadorMinicards = 0;
+    for (let i = 0; i < MINICARDS_INICIAIS; i++) {
+        criarMinicard();
     }
-
-    document.getElementById('jogosManuaisInput').value = '';
 }
 
 function enviarConteudoQR() {
@@ -551,6 +671,10 @@ function configurarInstalacao() {
 window.addEventListener('DOMContentLoaded', () => {
     criarCampos();
     carregarUltimoResultado();
+
+    for (let i = 0; i < MINICARDS_INICIAIS; i++) {
+        criarMinicard();
+    }
 
     const sorteadosInput = document.getElementById('sorteadosInput');
     if (sorteadosInput) {

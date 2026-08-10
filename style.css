@@ -303,6 +303,116 @@ textarea:focus {
 }
 
 /* ===== Jogos ===== */
+.manuais {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.minicard {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--vidro-borda);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    animation: aparecer 0.3s ease both;
+}
+
+.minicard-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.minicard-head strong {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--texto-forte);
+}
+
+.minicard-controles {
+    display: flex;
+    gap: 6px;
+}
+
+.btn-bola-add {
+    background: rgba(56, 193, 114, 0.14);
+    color: var(--primaria);
+    border: 1px solid rgba(56, 193, 114, 0.3);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease;
+}
+
+.btn-bola-add:hover {
+    background: rgba(56, 193, 114, 0.22);
+}
+
+.minicard-bolas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(48px, 60px));
+    justify-content: center;
+    gap: 8px;
+}
+
+.minicard input[type="number"] {
+    width: clamp(40px, 9vw, 52px);
+    min-width: 0;
+    max-width: 52px;
+    height: clamp(40px, 9vw, 52px);
+    min-height: 0;
+    max-height: 52px;
+    padding: 0;
+    text-align: center;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    border-radius: 50%;
+    justify-self: center;
+    align-self: center;
+}
+
+.minicard input[type="number"]::-webkit-inner-spin-button,
+.minicard input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.minicard input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.btn-bola {
+    width: 100%;
+    padding: 10px 14px;
+    font-size: 0.88rem;
+}
+
+.btn-remover-minicard {
+    background: rgba(255, 92, 108, 0.14);
+    color: var(--danger);
+    border: 1px solid rgba(255, 92, 108, 0.3);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn-remover-minicard:hover {
+    background: rgba(255, 92, 108, 0.22);
+}
+
 .jogos {
     display: flex;
     flex-direction: column;
@@ -314,10 +424,10 @@ textarea:focus {
     border: 1px solid var(--vidro-borda);
     border-radius: 16px;
     padding: 14px;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(48px, 60px));
+    justify-content: center;
     gap: 8px;
-    align-items: center;
     animation: aparecer 0.3s ease both;
 }
 
@@ -325,16 +435,18 @@ textarea:focus {
     font-size: 0.9rem;
     font-weight: 600;
     color: var(--texto-forte);
-    margin-right: 4px;
-    flex-basis: 100%;
+    grid-column: 1 / -1;
+    justify-self: center;
+    text-align: center;
+    margin-bottom: 2px;
 }
 
 .jogo input[type="number"] {
-    width: clamp(48px, 11vw, 56px);
-    min-width: 44px;
+    width: clamp(44px, 10vw, 56px);
+    min-width: 0;
     max-width: 56px;
-    height: clamp(48px, 11vw, 56px);
-    min-height: 44px;
+    height: clamp(44px, 10vw, 56px);
+    min-height: 0;
     max-height: 56px;
     padding: 0;
     text-align: center;
@@ -342,7 +454,8 @@ textarea:focus {
     font-size: 1.15rem;
     font-weight: 700;
     border-radius: 50%;
-    flex: 1 1 auto;
+    justify-self: center;
+    align-self: center;
 }
 
 .jogo input[type="number"]::-webkit-inner-spin-button,
@@ -420,6 +533,40 @@ textarea:focus {
     flex: 1 1 auto;
     padding: 11px 16px;
     font-size: 0.9rem;
+}
+
+.btn-camera {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.btn-camera .btn {
+    width: 100%;
+    padding: 12px 16px;
+    font-size: 0.95rem;
+}
+
+.btn-camera .btn.secundario {
+    background: rgba(255, 92, 108, 0.1);
+    border-color: rgba(255, 92, 108, 0.25);
+    color: var(--danger);
+}
+
+.btn-camera .btn.secundario:hover {
+    background: rgba(255, 92, 108, 0.18);
+    filter: none;
+}
+
+@media (min-width: 720px) {
+    .btn-camera {
+        flex-direction: row;
+    }
+
+    .btn-camera .btn {
+        flex: 1 1 0;
+    }
 }
 
 .btn-link {
@@ -662,13 +809,14 @@ textarea:focus {
     .jogo {
         padding: 12px;
         gap: 6px;
+        grid-template-columns: repeat(auto-fill, minmax(44px, 52px));
     }
 
     .jogo input[type="number"] {
-        width: 46px;
-        max-width: 46px;
-        height: 46px;
-        max-height: 46px;
+        width: 44px;
+        max-width: 44px;
+        height: 44px;
+        max-height: 44px;
         font-size: 1.02rem;
     }
 }
