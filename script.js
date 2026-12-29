@@ -1,11 +1,17 @@
-const API_URL = 'https://api.guidi.dev.br/loteria/megasena/ultimo';
-const API_BASE = 'https://api.guidi.dev.br/loteria/megasena';
+const API_RESULTADO_MEGA = 'https://resultadomega.com.br/api';
+const API_LOTERIAS_CAIXA = 'https://loteriascaixa-api.herokuapp.com/api/megasena';
+const API_CAIXA_OFICIAL = 'https://servicebus2.caixa.gov.br/portaldeloterias/api/megasena';
+const API_GUIDI = 'https://api.guidi.dev.br/loteria/megasena';
+const API_TIMEOUT_MS = 9000;
+const API_TIMEOUT_CONCURSOS_MS = 15000;
 
 const PROXIES = [
-    (url) => url,
     (url) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url),
-    (url) => 'https://corsproxy.io/?url=' + encodeURIComponent(url)
+    (url) => 'https://corsproxy.io/?url=' + encodeURIComponent(url),
+    (url) => url
 ];
+
+let cacheConcursosResultadoMega = null;
 
 const MIN_DEZENA = 1;
 const MAX_DEZENA = 60;
@@ -17,6 +23,9 @@ let numerosSorteados = [];
 let jogosQR = [];
 let leitorQR = null;
 let leitorAtivo = false;
+let leitorIniciando = false;
+let leitorProcessando = false;
+let sessaoLeitor = 0;
 let contadorMinicards = 0;
 
 function parseNumeros(texto) {
@@ -65,19 +74,147 @@ function bolaHTML(num, destaque) {
     return `<span class="${classes}">${String(num).padStart(2, '0')}</span>`;
 }
 
-async function fetchComRetry(url) {
+async function fetchJSON(url, timeoutMs = API_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const res = await fetch(url, {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function formatarDataResultado(valor) {
+    if (!valor) return '';
+    const texto = String(valor).trim();
+    const iso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+    return texto;
+}
+
+function normalizarResultado(data, numeroPedido) {
+    if (!data || typeof data !== 'object') {
+        throw new Error('Resposta inválida da API');
+    }
+
+    const dezenasRaw = Array.isArray(data.listaDezenas) ? data.listaDezenas
+        : Array.isArray(data.dezenas) ? data.dezenas
+        : Array.isArray(data.dezenasSorteadasOrdemSorteio) ? data.dezenasSorteadasOrdemSorteio
+        : Array.isArray(data.dezenasOrdemSorteio) ? data.dezenasOrdemSorteio
+        : [];
+
+    const dezenas = [...new Set(
+        dezenasRaw
+            .map((d) => parseInt(d, 10))
+            .filter((n) => Number.isInteger(n) && n >= MIN_DEZENA && n <= MAX_DEZENA)
+    )].sort((a, b) => a - b);
+
+    if (dezenas.length < 6) {
+        throw new Error('Resposta da API sem dezenas válidas');
+    }
+
+    const numero = parseInt(data.numero ?? data.concurso, 10);
+    const dataApuracao = data.dataApuracao || data.data || data.dataSorteio || '';
+
+    return {
+        numero: Number.isFinite(numero) ? numero : (numeroPedido || null),
+        dataApuracao: formatarDataResultado(dataApuracao),
+        listaDezenas: dezenas
+    };
+}
+
+async function buscarConcursoResultadoMega(numero) {
+    if (!cacheConcursosResultadoMega) {
+        cacheConcursosResultadoMega = fetchJSON(`${API_RESULTADO_MEGA}/concursos.json`, API_TIMEOUT_CONCURSOS_MS)
+            .catch((err) => {
+                cacheConcursosResultadoMega = null;
+                throw err;
+            });
+    }
+
+    const lista = await cacheConcursosResultadoMega;
+    if (!Array.isArray(lista)) throw new Error('Lista de concursos inválida');
+
+    const item = lista.find((registro) => Array.isArray(registro) && parseInt(registro[0], 10) === numero);
+    if (!item) {
+        const ultimo = await fetchJSON(`${API_RESULTADO_MEGA}/ultimo.json`);
+        if (parseInt(ultimo && ultimo.concurso, 10) === numero) {
+            return normalizarResultado(ultimo, numero);
+        }
+        throw new Error('Concurso não encontrado');
+    }
+
+    return normalizarResultado({ concurso: item[0], data: item[1], dezenas: item[2] }, numero);
+}
+
+async function buscarUltimoResultado() {
+    const fontesDiretas = [
+        fetchJSON(`${API_RESULTADO_MEGA}/ultimo.json`).then((d) => normalizarResultado(d)),
+        fetchJSON(`${API_LOTERIAS_CAIXA}/latest`).then((d) => normalizarResultado(d))
+    ];
+
+    try {
+        return await Promise.any(fontesDiretas);
+    } catch (err) {
+        console.warn('APIs diretas falharam, tentando via proxy:', err);
+    }
+
+    const urlsFallback = [
+        ...PROXIES.map((proxy) => proxy(API_CAIXA_OFICIAL)),
+        ...PROXIES.map((proxy) => proxy(`${API_GUIDI}/ultimo`))
+    ];
+
     let ultimoErro = null;
-    for (const proxy of PROXIES) {
+    for (const url of urlsFallback) {
         try {
-            const res = await fetch(proxy(url));
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            return await res.json();
+            return normalizarResultado(await fetchJSON(url));
         } catch (err) {
             ultimoErro = err;
-            console.warn('Falha ao buscar via proxy atual:', err);
+            console.warn('Falha ao buscar resultado via fallback:', err);
         }
     }
+
     throw ultimoErro || new Error('Falha na API.');
+}
+
+async function buscarResultadoConcurso(numero) {
+    const n = parseInt(numero, 10);
+    if (!Number.isInteger(n) || n < 1) {
+        throw new Error('Número de concurso inválido');
+    }
+
+    const fontesDiretas = [
+        fetchJSON(`${API_LOTERIAS_CAIXA}/${n}`).then((d) => normalizarResultado(d, n)),
+        buscarConcursoResultadoMega(n)
+    ];
+
+    try {
+        return await Promise.any(fontesDiretas);
+    } catch (err) {
+        console.warn('APIs diretas falharam para o concurso, tentando via proxy:', err);
+    }
+
+    const urlsFallback = [
+        ...PROXIES.map((proxy) => proxy(`${API_CAIXA_OFICIAL}/${n}`)),
+        ...PROXIES.map((proxy) => proxy(`${API_GUIDI}/${n}`))
+    ];
+
+    let ultimoErro = null;
+    for (const url of urlsFallback) {
+        try {
+            return normalizarResultado(await fetchJSON(url), n);
+        } catch (err) {
+            ultimoErro = err;
+            console.warn('Falha ao buscar concurso via fallback:', err);
+        }
+    }
+
+    throw ultimoErro || new Error('Concurso não encontrado.');
 }
 
 function aplicarResultado(data) {
@@ -121,10 +258,7 @@ async function carregarUltimoResultado() {
     setStatus('Buscando resultado mais recente via API...');
 
     try {
-        const data = await fetchComRetry(API_URL);
-        if (!data || !Array.isArray(data.listaDezenas)) {
-            throw new Error('Resposta inválida da API');
-        }
+        const data = await buscarUltimoResultado();
         aplicarResultado(data);
         setStatus(`Atualizado automaticamente (Concurso ${data.numero} · ${data.dataApuracao}).`, true);
     } catch (err) {
@@ -136,15 +270,12 @@ async function carregarUltimoResultado() {
 async function buscarConcurso(numero) {
     setStatus(`Buscando resultado do concurso ${numero} via API...`);
     try {
-        const data = await fetchComRetry(`${API_BASE}/${numero}`);
-        if (!data || !Array.isArray(data.listaDezenas)) {
-            throw new Error('Resposta inválida da API');
-        }
+        const data = await buscarResultadoConcurso(numero);
         aplicarResultado(data);
         setStatus(`Concurso ${data.numero} (${data.dataApuracao}) carregado via API.`, true);
     } catch (err) {
         console.error(err);
-        setStatus('Não foi possível buscar o resultado deste concurso via API.', false);
+        setStatus(`Não foi possível buscar o resultado do concurso ${numero} via API.`, false);
     }
 }
 
@@ -266,28 +397,71 @@ function verificar() {
     }
 }
 
+function tentarParseJSON(texto) {
+    try {
+        return JSON.parse(texto);
+    } catch (e) {
+        try {
+            return JSON.parse(texto.replace(/\\"/g, '"').replace(/\\\\/g, '\\'));
+        } catch (e2) {
+            const bloco = texto.match(/\{[\s\S]*\}/);
+            if (bloco) {
+                try {
+                    return JSON.parse(bloco[0]);
+                } catch (e3) {
+                    return null;
+                }
+            }
+            return null;
+        }
+    }
+}
+
+function prepararCandidatosQR(limpo) {
+    const candidatos = [];
+    const adicionar = (valor) => {
+        if (typeof valor === 'string' && valor.trim() && !candidatos.includes(valor.trim())) {
+            candidatos.push(valor.trim());
+        }
+    };
+
+    adicionar(limpo);
+
+    try {
+        adicionar(decodeURIComponent(limpo));
+    } catch (e) {}
+
+    try {
+        const url = new URL(limpo);
+        url.searchParams.forEach((valor) => {
+            adicionar(valor);
+            try {
+                adicionar(decodeURIComponent(valor));
+            } catch (e) {}
+        });
+        if (url.hash) {
+            const hash = url.hash.slice(1);
+            adicionar(hash);
+            try {
+                adicionar(decodeURIComponent(hash));
+            } catch (e) {}
+        }
+    } catch (e) {}
+
+    return candidatos;
+}
+
 function extrairJogosDoQR(texto) {
     const resultado = { jogos: [], concurso: null };
     const limpo = (texto || '').trim();
     if (!limpo) return resultado;
 
+    const candidatos = prepararCandidatosQR(limpo);
     let obj = null;
 
-    try {
-        obj = JSON.parse(limpo);
-    } catch (e) {
-        try {
-            obj = JSON.parse(limpo.replace(/\\"/g, '"').replace(/\\\\/g, '\\'));
-        } catch (e2) {
-            const bloco = limpo.match(/\{[\s\S]*\}/);
-            if (bloco) {
-                try {
-                    obj = JSON.parse(bloco[0]);
-                } catch (e3) {
-                    obj = null;
-                }
-            }
-        }
+    for (const candidato of candidatos) {
+        obj = tentarParseJSON(candidato);
+        if (obj) break;
     }
 
     let dezenasAchadas = [];
@@ -308,7 +482,14 @@ function extrairJogosDoQR(texto) {
     }
 
     if (!dezenasAchadas.length) {
-        const numeros = parseNumeros(limpo);
+        let numeros = [];
+        for (const candidato of candidatos) {
+            const achados = parseNumeros(candidato);
+            if (achados.length >= 6) {
+                numeros = achados;
+                break;
+            }
+        }
 
         if (numeros.length >= 6) {
             for (let i = 0; i + 6 <= numeros.length; i += 6) {
@@ -350,6 +531,9 @@ function coletarDezenas(val) {
         for (const chave of Object.keys(val)) {
             achados.push(...coletarDezenas(val[chave]));
         }
+    } else if (typeof val === 'string') {
+        const nums = parseNumeros(val);
+        if (nums.length >= 6) achados.push(nums);
     }
 
     return achados;
@@ -599,47 +783,154 @@ function enviarConteudoQR() {
     document.getElementById('qrInput').value = '';
 }
 
-function iniciarLeitorQR() {
+function calcularQrBox(viewfinderWidth, viewfinderHeight) {
+    const lado = Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72);
+    const tamanho = Math.max(140, Math.min(280, lado));
+    return { width: tamanho, height: tamanho };
+}
+
+function criarInstanciaLeitorQR() {
+    const config = { verbose: false };
+    if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
+        config.formatsToSupport = [Html5QrcodeSupportedFormats.QR_CODE];
+    }
+    if ('BarcodeDetector' in window) {
+        config.experimentalFeatures = { useBarCodeDetectorIfSupported: true };
+    }
+    return new Html5Qrcode('qrReader', config);
+}
+
+async function encerrarLeitor(leitor) {
+    if (!leitor) return;
+    try {
+        await leitor.stop();
+    } catch (err) {}
+    try {
+        leitor.clear();
+    } catch (err) {}
+}
+
+async function iniciarComCamera(cameraConfig) {
+    const el = document.getElementById('qrReader');
+    if (!el) throw new Error('Área do leitor QR não encontrada');
+
+    await encerrarLeitor(leitorQR);
+    leitorQR = null;
+    el.innerHTML = '';
+
+    const leitor = criarInstanciaLeitorQR();
+    leitorQR = leitor;
+
+    try {
+        await leitor.start(
+            cameraConfig,
+            {
+                fps: 10,
+                qrbox: calcularQrBox,
+                aspectRatio: 1.0,
+                disableFlip: false
+            },
+            (texto) => { aoLerQR(texto); },
+            () => {}
+        );
+    } catch (err) {
+        if (leitorQR === leitor) leitorQR = null;
+        await encerrarLeitor(leitor);
+        throw err;
+    }
+
+    return leitor;
+}
+
+async function aoLerQR(texto) {
+    if (!leitorAtivo || leitorProcessando) return;
+    leitorProcessando = true;
+    try {
+        await pararLeitorQR(false);
+        processarConteudoQR(texto);
+    } finally {
+        leitorProcessando = false;
+    }
+}
+
+async function iniciarLeitorQR() {
     if (typeof Html5Qrcode === 'undefined') {
-        setQRStatus('Biblioteca de leitura ainda não disponível (é necessário internet na primeira vez).', false);
+        setQRStatus('Biblioteca de leitura não carregou. Recarregue a página e tente novamente.', false);
         return;
     }
 
-    if (leitorAtivo) return;
+    if (leitorAtivo || leitorIniciando) return;
 
-    const el = document.getElementById('qrReader');
-    el.innerHTML = '';
-    leitorQR = new Html5Qrcode('qrReader');
+    const sessao = ++sessaoLeitor;
+    leitorIniciando = true;
+    setQRStatus('Solicitando acesso à câmera...');
 
-    leitorQR.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 250, height: 250 } },
-        (texto) => {
-            pararLeitorQR();
-            processarConteudoQR(texto);
-        },
-        () => {}
-    ).then(() => {
+    let leitor = null;
+
+    try {
+        try {
+            leitor = await iniciarComCamera({ facingMode: 'environment' });
+        } catch (errTraseira) {
+            if (sessao !== sessaoLeitor) return;
+            console.warn('Câmera traseira indisponível, tentando outra câmera:', errTraseira);
+
+            let cameras = [];
+            try {
+                cameras = await Html5Qrcode.getCameras();
+            } catch (errCameras) {
+                cameras = [];
+            }
+
+            const traseira = cameras.find((c) => /back|rear|traseira|trás|environment/i.test(c.label || ''));
+            const escolhida = traseira || cameras[cameras.length - 1];
+            if (!escolhida) throw errTraseira;
+
+            leitor = await iniciarComCamera({ deviceId: { exact: escolhida.id } });
+        }
+
+        if (sessao !== sessaoLeitor) {
+            await encerrarLeitor(leitor);
+            if (leitorQR === leitor) leitorQR = null;
+            return;
+        }
+
         leitorAtivo = true;
+        leitorIniciando = false;
         setQRStatus('Câmera ativa. Aponte para o QR Code do recibo.', true);
-    }).catch((err) => {
+    } catch (err) {
+        if (sessao !== sessaoLeitor) return;
         console.error(err);
-        setQRStatus('Erro ao abrir a câmera (verifique a permissão do navegador).', false);
-    });
+        leitorAtivo = false;
+        leitorIniciando = false;
+        await pararLeitorQR(false);
+
+        const mensagem = String(err && err.message ? err.message : err);
+        const negada = (err && err.name === 'NotAllowedError') || /permission|notallowed|denied/i.test(mensagem);
+        setQRStatus(
+            negada
+                ? 'Permissão de câmera negada. Autorize o acesso nas configurações do navegador e tente novamente.'
+                : 'Não foi possível abrir a câmera. Verifique se ela não está em uso por outro app e se o site está em HTTPS.',
+            false
+        );
+    }
 }
 
-function pararLeitorQR() {
-    if (leitorAtivo && leitorQR) {
-        leitorQR.stop()
-            .then(() => { leitorAtivo = false; })
-            .catch(() => { leitorAtivo = false; })
-            .then(() => {
-                document.getElementById('qrReader').innerHTML = '';
-                leitorQR = null;
-            });
-    } else {
-        document.getElementById('qrReader').innerHTML = '';
-        leitorQR = null;
+async function pararLeitorQR(mostrarStatus = true) {
+    const estavaAtivo = leitorAtivo || leitorIniciando;
+    sessaoLeitor++;
+    leitorIniciando = false;
+    leitorAtivo = false;
+
+    const leitor = leitorQR;
+    leitorQR = null;
+
+    await encerrarLeitor(leitor);
+
+    const el = document.getElementById('qrReader');
+    if (el) el.innerHTML = '';
+
+    if (mostrarStatus && estavaAtivo) {
+        setQRStatus('Câmera desativada.');
     }
 }
 
@@ -691,3 +982,7 @@ if ('serviceWorker' in navigator && (window.isSecureContext || ['localhost', '12
         });
     });
 }
+
+window.addEventListener('pagehide', () => {
+    if (leitorQR) pararLeitorQR(false);
+});

@@ -1,8 +1,9 @@
-const CACHE = 'megasena-v3';
+const CACHE = 'megasena-v4';
 const SHELL = [
     'index.html',
     'style.css',
     'script.js',
+    'vendor/html5-qrcode.min.js',
     'manifest.webmanifest',
     'icons/icon-192.png',
     'icons/icon-512.png'
